@@ -1,8 +1,9 @@
 """Ask a question with LangChain, through the local LiteLLM proxy.
 
-    python ask_langchain.py "your question" [model]
+    python ask_langchain.py "your question" [model] [summary-model]
 
-Runs two chained steps: answer the question, then summarise that answer.
+Runs two chained steps: a Bedrock model answers the question, then a local
+Ollama model summarises that answer.
 """
 
 import sys
@@ -17,16 +18,22 @@ from ask import proxy_key
 
 def main():
     if len(sys.argv) < 2:
-        sys.exit('Usage: python ask_langchain.py "your question" [model]')
+        sys.exit('Usage: python ask_langchain.py "your question" [model] [summary-model]')
 
-    # "OpenAI" here is the request format. The model behind the proxy is on Bedrock.
-    llm = ChatOpenAI(
-        base_url="http://localhost:4000",
-        api_key=proxy_key(),
-        model=sys.argv[2] if len(sys.argv) > 2 else "nova-micro",
-        max_tokens=500,
-        timeout=90,
-    )
+    key = proxy_key()
+
+    def model(name):
+        # "OpenAI" here is the request format. The proxy decides where the model runs.
+        return ChatOpenAI(
+            base_url="http://localhost:4000",
+            api_key=key,
+            model=name,
+            max_tokens=500,
+            timeout=90,
+        )
+
+    llm = model(sys.argv[2] if len(sys.argv) > 2 else "nova-micro")
+    summary_llm = model(sys.argv[3] if len(sys.argv) > 3 else "ollama-qwen")
 
     answer = (
         ChatPromptTemplate.from_messages(
@@ -40,7 +47,7 @@ def main():
     )
     summary = (
         ChatPromptTemplate.from_template("Summarise this in one short sentence:\n\n{answer}")
-        | llm
+        | summary_llm
         | StrOutputParser()
     )
     # The second step receives the first step's answer

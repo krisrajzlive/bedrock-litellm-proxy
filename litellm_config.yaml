@@ -28,5 +28,15 @@ model_list:
       model: bedrock/converse/openai.gpt-oss-20b-1:0
       <<: *aws
 
+  # Local models served by Ollama on this computer (free, no AWS credit)
+  - model_name: ollama-qwen
+    litellm_params:
+      model: ollama_chat/qwen2.5:0.5b
+      api_base: http://host.docker.internal:11434
+  - model_name: ollama-llama
+    litellm_params:
+      model: ollama_chat/llama3.2:3b
+      api_base: http://host.docker.internal:11434
+
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

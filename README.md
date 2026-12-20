@@ -119,8 +119,17 @@ and run `docker compose up -d --force-recreate`.
 ## With LangChain
 
 [`ask_langchain.py`](ask_langchain.py) sends the same kind of question through the same
-proxy, using [LangChain](https://docs.langchain.com/). It chains two steps: answer the
-question, then summarise that answer.
+proxy, using [LangChain](https://docs.langchain.com/). It chains two steps: a Bedrock model
+answers the question, then a local [Ollama](https://ollama.com/) model summarises that answer.
+The same proxy serves both.
+
+The summary step needs Ollama running on your computer, with the model pulled once:
+
+```powershell
+ollama pull qwen2.5:0.5b
+```
+
+Without Ollama, give a Bedrock model as the summary model (see below).
 
 Install LangChain in a virtual environment, once:
 
@@ -138,11 +147,24 @@ Then, with the proxy running:
 .\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?"
 ```
 
-The model name works the same way as with `ask.py`:
+The second argument picks the answering model, and the third picks the summary model:
 
 ```powershell
-.\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?" claude-haiku
+.\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?" claude-haiku ollama-llama
 ```
+
+```powershell
+.\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?" nova-micro nova-micro
+```
+
+| Local name | Ollama model | On the computer used here (no NVIDIA GPU) |
+|------------|--------------|-------------------------------------------|
+| `ollama-qwen` (default for summaries) | `qwen2.5:0.5b` | Summary in about 1 s once loaded, rougher quality |
+| `ollama-llama` | `llama3.2:3b` | About 4 s once loaded, better quality |
+
+The first call after a few idle minutes is slower, because Ollama has to load the model again.
+Local models cost nothing, but they are not automatically faster: a Nova Micro summary on
+Bedrock took about 1 s.
 
 ### LiteLLM proxy or LangChain?
 
