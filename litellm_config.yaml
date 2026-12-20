@@ -1,0 +1,32 @@
+model_list:
+  - model_name: claude
+    litellm_params:
+      model: bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0
+      <<: &aws
+        aws_access_key_id: os.environ/AWS_ACCESS_KEY_ID
+        aws_secret_access_key: os.environ/AWS_SECRET_ACCESS_KEY
+        aws_session_token: os.environ/AWS_SESSION_TOKEN
+        aws_region_name: os.environ/AWS_REGION_NAME
+        # Only if Udacity gave you a custom Bedrock URL, uncomment:
+        # aws_bedrock_runtime_endpoint: https://YOUR-UDACITY-ENDPOINT
+
+  # Cheaper options; use nova-micro while developing
+  - model_name: claude-haiku
+    litellm_params:
+      model: bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0
+      <<: *aws
+  - model_name: nova-micro
+    litellm_params:
+      model: bedrock/us.amazon.nova-micro-v1:0
+      <<: *aws
+  - model_name: nova-lite
+    litellm_params:
+      model: bedrock/us.amazon.nova-lite-v1:0
+      <<: *aws
+  - model_name: gpt-oss
+    litellm_params:
+      model: bedrock/converse/openai.gpt-oss-20b-1:0
+      <<: *aws
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
