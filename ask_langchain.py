@@ -1,0 +1,58 @@
+"""Ask a question with LangChain, through the local LiteLLM proxy.
+
+    python ask_langchain.py "your question" [model]
+
+Runs two chained steps: answer the question, then summarise that answer.
+"""
+
+import sys
+
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
+from langchain_openai import ChatOpenAI
+
+from ask import proxy_key
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit('Usage: python ask_langchain.py "your question" [model]')
+
+    # "OpenAI" here is the request format. The model behind the proxy is on Bedrock.
+    llm = ChatOpenAI(
+        base_url="http://localhost:4000",
+        api_key=proxy_key(),
+        model=sys.argv[2] if len(sys.argv) > 2 else "nova-micro",
+        max_tokens=500,
+        timeout=90,
+    )
+
+    answer = (
+        ChatPromptTemplate.from_messages(
+            [
+                ("system", "You are a patient teacher. Use plain language, under 100 words."),
+                ("human", "{question}"),
+            ]
+        )
+        | llm
+        | StrOutputParser()
+    )
+    summary = (
+        ChatPromptTemplate.from_template("Summarise this in one short sentence:\n\n{answer}")
+        | llm
+        | StrOutputParser()
+    )
+    # The second step receives the first step's answer
+    chain = RunnablePassthrough.assign(answer=answer).assign(summary=summary)
+
+    result = chain.invoke({"question": sys.argv[1]})
+
+    # Models can return characters the Windows console cannot show
+    sys.stdout.reconfigure(errors="replace")
+    print(result["answer"])
+    print("\nIn one sentence:", result["summary"])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,3 @@
+# Only ask_langchain.py needs these. ask.py uses the standard library.
+langchain-core==1.9.5
+langchain-openai==1.8.11

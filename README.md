@@ -47,7 +47,7 @@ and a single model, calling Bedrock directly is simpler.
 ## What you need
 
 - Docker Desktop
-- Python 3 (no packages needed)
+- Python 3 (`ask.py` needs no packages; the [LangChain script](#with-langchain) needs two)
 - AWS credentials with access to Amazon Bedrock. This project was built on a Udacity AWS lab account.
 
 ## Set up and run
@@ -116,6 +116,52 @@ were refused there as "Legacy", so an older model is not always a safer choice.
 To add a model, copy an entry in `litellm_config.yaml`, change `model_name` and `model`,
 and run `docker compose up -d --force-recreate`.
 
+## With LangChain
+
+[`ask_langchain.py`](ask_langchain.py) sends the same kind of question through the same
+proxy, using [LangChain](https://docs.langchain.com/). It chains two steps: answer the
+question, then summarise that answer.
+
+Install LangChain in a virtual environment, once:
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Then, with the proxy running:
+
+```powershell
+.\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?"
+```
+
+The model name works the same way as with `ask.py`:
+
+```powershell
+.\.venv\Scripts\python ask_langchain.py "What is Amazon Bedrock?" claude-haiku
+```
+
+### LiteLLM proxy or LangChain?
+
+They sit at different layers and work together.
+
+| | LiteLLM proxy | LangChain |
+|---|---|---|
+| What it is | A running service | A library inside your code |
+| Question it answers | How do I reach this model, and with whose keys? | What should my app do with the model? |
+| Where AWS keys live | In the proxy | With your app, if it calls Bedrock directly |
+| Good at | Shared access, key control, budgets, fallbacks | Chaining steps, tools, agents, retrieval |
+
+For a single question and answer, the proxy is enough. LangChain earns its place once
+there are several steps, tools or documents involved.
+
+The script uses `ChatOpenAI` because the proxy speaks the OpenAI request format; the models
+are still on Bedrock. `ChatOpenAI` may drop model-specific response fields. If you need
+them, LangChain recommends the `langchain-litellm` package.
+
 ## Calling the proxy from other code
 
 Any OpenAI-compatible client can use the proxy at `http://localhost:4000`. In PowerShell,
@@ -134,6 +180,8 @@ Invoke-RestMethod http://localhost:4000/v1/chat/completions -Method Post -Conten
 | File | Purpose |
 |------|---------|
 | `ask.py` | Sends a question to the proxy and prints the answer |
+| `ask_langchain.py` | The same through LangChain, with two chained steps |
+| `requirements.txt` | Packages for the LangChain script |
 | `docker-compose.yml` | Runs the proxy |
 | `litellm_config.yaml` | Model names, Bedrock model IDs, proxy key setting |
 | `.env.example` | Template for your settings |
