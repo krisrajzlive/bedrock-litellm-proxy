@@ -55,11 +55,11 @@ and a single model, calling Bedrock directly is simpler.
 1. Clone the repository and create your settings file:
 
 ```powershell
-git clone https://github.com/krisrajzlive/bedrock-litellm-lambda.git
+git clone https://github.com/krisrajzlive/bedrock-litellm-proxy.git
 ```
 
 ```powershell
-cd bedrock-litellm-lambda
+cd bedrock-litellm-proxy
 ```
 
 ```powershell
