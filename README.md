@@ -3,25 +3,28 @@
 A small project that sends a question from a Python script to a model on Amazon Bedrock,
 through a [LiteLLM](https://docs.litellm.ai/) proxy. You pick the model with a command
 line argument, and the script never deals with model-specific APIs or AWS keys.
+The same proxy also serves local [Ollama](https://ollama.com/) models, and a
+[LangChain](#with-langchain) script combines the two.
 
 The proxy runs on your machine with Docker. Only the Bedrock calls cost money.
 
 ```mermaid
 flowchart LR
-    script["ask.py"] -- "OpenAI-style request<br>+ proxy key" --> proxy["LiteLLM proxy<br>localhost:4000"]
+    script["ask.py<br>ask_langchain.py"] -- "OpenAI-style request<br>+ proxy key" --> proxy["LiteLLM proxy<br>localhost:4000"]
     proxy -- "signed AWS request" --> bedrock["Amazon Bedrock<br>Nova, Claude, gpt-oss"]
+    proxy -- "local request, optional" --> ollama["Ollama on your computer<br>Qwen, Llama"]
 ```
 
 ## How the LiteLLM proxy helps
 
 **One API for every model.** Nova, Claude and gpt-oss are different model families.
 The proxy accepts the same OpenAI-style `/v1/chat/completions` request for all of them
-and translates it for Bedrock. [`ask.py`](ask.py) has no model-specific code and needs no
-SDK.
+and translates it for Bedrock. Local Ollama models answer the same request too.
+[`ask.py`](ask.py) has no model-specific code and needs no SDK.
 
 **Switching models is a one-word change.** You ask for a short name such as `nova-micro`
 or `claude`. [`litellm_config.yaml`](litellm_config.yaml) maps each name to a Bedrock
-model ID. You can point a name at a newer model without touching any code.
+or Ollama model. You can point a name at a newer model without touching any code.
 
 **AWS keys stay in one place.** Only the proxy signs requests with your AWS credentials.
 An application that calls the proxy needs only the proxy key, which is useless against
@@ -49,6 +52,7 @@ and a single model, calling Bedrock directly is simpler.
 - Docker Desktop
 - Python 3 (`ask.py` needs no packages; the [LangChain script](#with-langchain) needs two)
 - AWS credentials with access to Amazon Bedrock. This project was built on a Udacity AWS lab account.
+- Optional: [Ollama](https://ollama.com/), for the local models. The LangChain script uses one by default.
 
 ## Set up and run
 
@@ -109,8 +113,13 @@ python ask.py "What is Amazon Bedrock?" claude
 | `gpt-oss` | OpenAI gpt-oss 20B | Low cost, open weights |
 | `claude-haiku` | Claude Haiku 4.5 | Better answers, mid cost |
 | `claude` | Claude Sonnet 4.5 | Best answers here, highest cost |
+| `ollama-qwen` | Qwen 2.5 0.5B, local | Free, very small, rougher answers |
+| `ollama-llama` | Llama 3.2 3B, local | Free, better answers, slower |
 
-All five answered on the lab account used for this project. Llama 3.1 8B and Mistral 7B
+The two `ollama-` names need Ollama running, with the models pulled
+(`ollama pull qwen2.5:0.5b` and `ollama pull llama3.2:3b`).
+
+All five Bedrock models answered on the lab account used for this project. Llama 3.1 8B and Mistral 7B
 were refused there as "Legacy", so an older model is not always a safer choice.
 
 To add a model, copy an entry in `litellm_config.yaml`, change `model_name` and `model`,
@@ -181,7 +190,7 @@ For a single question and answer, the proxy is enough. LangChain earns its place
 there are several steps, tools or documents involved.
 
 The script uses `ChatOpenAI` because the proxy speaks the OpenAI request format; the models
-are still on Bedrock. `ChatOpenAI` may drop model-specific response fields. If you need
+run on Bedrock or Ollama, not on OpenAI. `ChatOpenAI` may drop model-specific response fields. If you need
 them, LangChain recommends the `langchain-litellm` package.
 
 ## Calling the proxy from other code
@@ -202,10 +211,10 @@ Invoke-RestMethod http://localhost:4000/v1/chat/completions -Method Post -Conten
 | File | Purpose |
 |------|---------|
 | `ask.py` | Sends a question to the proxy and prints the answer |
-| `ask_langchain.py` | The same through LangChain, with two chained steps |
+| `ask_langchain.py` | LangChain version: Bedrock answers, Ollama summarises |
 | `requirements.txt` | Packages for the LangChain script |
 | `docker-compose.yml` | Runs the proxy |
-| `litellm_config.yaml` | Model names, Bedrock model IDs, proxy key setting |
+| `litellm_config.yaml` | Model names, the Bedrock and Ollama models behind them, proxy key setting |
 | `.env.example` | Template for your settings |
 
 ## Troubleshooting
@@ -216,13 +225,14 @@ Invoke-RestMethod http://localhost:4000/v1/chat/completions -Method Post -Conten
 | `Cannot reach the proxy` | The proxy is still starting. Wait a minute, or check `docker compose logs litellm` |
 | `Invalid model name` | The name is not in `litellm_config.yaml`, or the proxy was not recreated after you edited it |
 | "Legacy ... Access denied" | Choose a different model |
-| Port already in use | Change the left-hand port in `docker-compose.yml`, and `URL` in `ask.py` |
+| An `ollama-` model fails to connect or is not found | Start Ollama and pull the model, or name a Bedrock model instead |
+| Port already in use | Change the left-hand port in `docker-compose.yml`, and the address in `ask.py` and `ask_langchain.py` |
 
 ## Cost and security
 
-- `ask.py` caps each answer at 500 tokens. Other callers of the proxy are not capped.
+- Both scripts cap each model reply at 500 tokens. Other callers of the proxy are not capped.
 - Watch the lab's budget display.
 - The proxy accepts connections from your own machine only.
-- `ask.py` uses the proxy's master key, which is fine locally. A shared proxy should give
+- Both scripts use the proxy's master key, which is fine locally. A shared proxy should give
   each caller its own key.
 - The Compose file uses the `latest` LiteLLM image. Pin a version before relying on it.
